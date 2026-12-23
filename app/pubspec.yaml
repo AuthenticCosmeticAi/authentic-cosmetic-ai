@@ -1,0 +1,14 @@
+name: authentic_cosmetic_ai
+description: Authentic Cosmetic AI
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: ^3.4.0
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+  image_picker: ^1.1.0
+  flutter_secure_storage: ^9.2.0
+flutter:
+  uses-material-design: true
