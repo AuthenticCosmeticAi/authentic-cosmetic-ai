@@ -4,7 +4,7 @@ import sqlite3
 
 app = FastAPI(
     title="Authentic Cosmetic AI",
-    description="Authentic Cosmetic AI Backend",
+    description="Customer Reply and Product Suggestion Backend",
     version="1.0.0"
 )
 
@@ -24,7 +24,6 @@ def create_table():
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL,
                 price REAL NOT NULL,
-                stock INTEGER NOT NULL,
                 image_url TEXT DEFAULT '',
                 details TEXT DEFAULT '',
                 benefits TEXT DEFAULT '',
@@ -39,7 +38,6 @@ create_table()
 class Product(BaseModel):
     name: str = Field(min_length=1)
     price: float = Field(ge=0)
-    stock: int = Field(ge=0)
     image_url: str = ""
     details: str = ""
     benefits: str = ""
@@ -62,9 +60,12 @@ def health():
 @app.get("/api/products")
 def get_products():
     with get_db() as conn:
-        rows = conn.execute(
-            "SELECT * FROM products ORDER BY id DESC"
-        ).fetchall()
+        rows = conn.execute("""
+            SELECT id, name, price, image_url,
+                   details, benefits, usage
+            FROM products ORDER BY id DESC
+        """).fetchall()
+
     return [dict(row) for row in rows]
 
 
@@ -73,34 +74,68 @@ def add_product(product: Product):
     with get_db() as conn:
         cursor = conn.execute("""
             INSERT INTO products
-            (name, price, stock, image_url, details, benefits, usage)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            (name, price, image_url, details, benefits, usage)
+            VALUES (?, ?, ?, ?, ?, ?)
         """, (
             product.name,
             product.price,
-            product.stock,
             product.image_url,
             product.details,
             product.benefits,
             product.usage
         ))
+
         product_id = cursor.lastrowid
 
-    return {"message": "Product added", "id": product_id}
+    return {
+        "message": "Product added successfully",
+        "id": product_id
+    }
 
 
 @app.get("/api/products/{product_id}")
 def get_product(product_id: int):
     with get_db() as conn:
-        row = conn.execute(
-            "SELECT * FROM products WHERE id = ?",
-            (product_id,)
-        ).fetchone()
+        row = conn.execute("""
+            SELECT id, name, price, image_url,
+                   details, benefits, usage
+            FROM products WHERE id = ?
+        """, (product_id,)).fetchone()
 
     if row is None:
-        raise HTTPException(status_code=404, detail="Product not found")
+        raise HTTPException(
+            status_code=404,
+            detail="Product not found"
+        )
 
     return dict(row)
+
+
+@app.put("/api/products/{product_id}")
+def update_product(product_id: int, product: Product):
+    with get_db() as conn:
+        cursor = conn.execute("""
+            UPDATE products
+            SET name = ?, price = ?, image_url = ?,
+                details = ?, benefits = ?, usage = ?
+            WHERE id = ?
+        """, (
+            product.name,
+            product.price,
+            product.image_url,
+            product.details,
+            product.benefits,
+            product.usage,
+            product_id
+        ))
+
+        if cursor.rowcount == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="Product not found"
+            )
+
+    return {"message": "Product updated successfully"}
 
 
 @app.delete("/api/products/{product_id}")
@@ -111,7 +146,10 @@ def delete_product(product_id: int):
             (product_id,)
         )
 
-    if cursor.rowcount == 0:
-        raise HTTPException(status_code=404, detail="Product not found")
+        if cursor.rowcount == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="Product not found"
+            )
 
-    return {"message": "Product deleted"}
+    return {"message": "Product deleted successfully"}
